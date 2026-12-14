@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Big;src:url(fonts/big-ar.woff2)}@font-face{font-family:Big;src:url(fonts/big-la.woff2);unicode-range:U+0000-00FF}
+@font-face{font-family:Cap;src:url(fonts/cap-ar.woff2)}@font-face{font-family:Cap;src:url(fonts/cap-la.woff2);unicode-range:U+0000-00FF}
+body{margin:0;background:#000}canvas{display:block}</style></head><body><canvas id="c"></canvas>
+<script src="kid.js"></script><script>
+const P={
+ jamr:{name:'الجمر',c1:'#ff5a1f',c2:'#8a1208',c3:'#2a0604',glow:'#ffb347',kid:{...KIDS.kidB,cap:'#e8302a',shirt:'#e8302a',shirtD:'#b81f1b'},sym:'fire'},
+ ghasaq:{name:'الغسق',c1:'#a66bff',c2:'#3b1670',c3:'#120624',glow:'#ffb3e6',kid:{...KIDS.kidA,shirt:'#8a4fe0',shirtD:'#6a35b8',shorts:'#2a1840'},sym:'moon'},
+ saeqa:{name:'الصاعقة',c1:'#27e0ff',c2:'#0a5a8a',c3:'#04121f',glow:'#eaff6b',kid:{...KIDS.kidC,shirt:'#18c4ea',shirtD:'#0e98b8',shorts:'#13324a'},sym:'bolt'}};
+const q=new URLSearchParams(location.search), p=P[q.get('p')], mode=q.get('m');
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+function sym(x,y,s,t,col){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle=col;ctx.strokeStyle=INK;ctx.lineWidth=7;ctx.beginPath();
+ if(t==='fire'){ctx.moveTo(0,-90);ctx.bezierCurveTo(60,-30,70,20,40,60);ctx.bezierCurveTo(20,80,-20,80,-40,60);ctx.bezierCurveTo(-70,20,-40,-10,-20,-30);ctx.bezierCurveTo(-15,0,0,5,5,-10);ctx.bezierCurveTo(10,-40,0,-60,0,-90);}
+ if(t==='moon'){ctx.arc(0,0,80,0.3*Math.PI,1.75*Math.PI);ctx.arc(30,-20,64,1.62*Math.PI,0.45*Math.PI,true);}
+ if(t==='bolt'){ctx.moveTo(20,-95);ctx.lineTo(-45,10);ctx.lineTo(0,10);ctx.lineTo(-20,95);ctx.lineTo(50,-15);ctx.lineTo(5,-15);ctx.closePath();}
+ ctx.fill();ctx.stroke();ctx.restore();}
+function bg(W,H,cx,cy){const g=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(W,H)*.75);g.addColorStop(0,p.c1);g.addColorStop(.45,p.c2);g.addColorStop(1,p.c3);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.save();ctx.globalAlpha=.12;ctx.strokeStyle='#fff';ctx.lineWidth=3;for(let i=0;i<40;i++){const a=i/40*Math.PI*2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a)*3000,cy+Math.sin(a)*3000);ctx.stroke();}ctx.restore();}
+function wall(W,H,y){ // حيطان حارة
+ ctx.fillStyle='rgba(0,0,0,.35)';let x=0;const hs=[260,340,220,300,380,250,320];let i=0;while(x<W){const w=180+(i*53)%140,h=hs[i%hs.length];ctx.fillRect(x,y-h,w,h+400);ctx.fillStyle='rgba(255,230,160,.25)';ctx.fillRect(x+40,y-h+60,34,44);if(w>230)ctx.fillRect(x+w-80,y-h+60,34,44);ctx.fillStyle='rgba(0,0,0,.35)';x+=w+8;i++;}}
+document.fonts.load('900 100px Big').then(()=>document.fonts.ready).then(()=>{
+ const C1='#ffc94a',C2='#3a2a7a',C3='#0d0a1f';
+ function bgU(W,H,cx,cy){const g=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(W,H)*.7);g.addColorStop(0,'#5b4bb8');g.addColorStop(.5,C2);g.addColorStop(1,C3);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  const sp=ctx.createRadialGradient(cx,cy-200,0,cx,cy-200,900);sp.addColorStop(0,'rgba(255,220,140,.45)');sp.addColorStop(1,'rgba(255,220,140,0)');ctx.fillStyle=sp;ctx.fillRect(0,0,W,H);}
+ const cast=[['scout',{mood:'neutral'}],['kidA',{mood:'happy'}],['muhammad',{mood:'determined'}],['kidB',{mood:'laugh'}],['mom',{mood:'happy'}],['kidC',{mood:'shock'}]];
+ if(mode==='avatar'){const S=1000;cv.width=cv.height=S;bgU(S,S,S/2,S*.45);
+  ctx.save();ctx.beginPath();ctx.arc(S/2,S/2,S/2,0,7);ctx.clip();
+  drawKid(ctx,'kidA',S/2-250,S*1.18,1.05,{mood:'happy',look:[0.6,0]});
+  drawKid(ctx,'kidC',S/2+250,S*1.18,1.05,{mood:'shock',look:[-0.6,0]});
+  drawKid(ctx,'muhammad',S/2,S*1.3,1.3,{mood:'determined'});ctx.restore();
+  ctx.textAlign='center';ctx.direction='rtl';ctx.lineJoin='round';ctx.font='900 170px Big';ctx.lineWidth=22;ctx.strokeStyle=INK;ctx.fillStyle=C1;ctx.strokeText('حكايتو',S/2,215);ctx.fillText('حكايتو',S/2,215);
+ } else { const W=2560,H=1440;cv.width=W;cv.height=H;bgU(W,H,W/2,H*.5);
+  // خشبة مسرح
+  ctx.fillStyle='#1a1230';ctx.fillRect(0,1080,W,360);ctx.fillStyle='rgba(255,201,74,.18)';ctx.beginPath();ctx.ellipse(W/2,1085,900,60,0,0,7);ctx.fill();
+  // ستارة
+  for(const sd of [-1,1]){ctx.fillStyle='#6e1f3a';ctx.beginPath();const x0=sd<0?0:W;ctx.moveTo(x0,0);ctx.lineTo(W/2+sd*1000,0);ctx.quadraticCurveTo(W/2+sd*820,500,W/2+sd*1000,1440);ctx.lineTo(x0,1440);ctx.fill();}
+  const xs=[-640,-400,-160,160,400,640];
+  cast.forEach(([k,pz],i)=>{const sc=0.42;drawKid(ctx,k,W/2+xs[i],1120,sc,{...pz,look:[xs[i]<0?0.5:-0.5,0]});});
+  ctx.textAlign='center';ctx.direction='rtl';ctx.lineJoin='round';
+  ctx.font='900 170px Big';ctx.lineWidth=24;ctx.strokeStyle=INK;ctx.fillStyle=C1;ctx.strokeText('حكايتو',W/2,655);ctx.fillText('حكايتو',W/2,655);
+  ctx.font='700 56px Cap';ctx.lineWidth=12;ctx.fillStyle='#fff';const t='كل يوم حكاية… وإنت بتقرر شو بيصير';ctx.strokeText(t,W/2,735);ctx.fillText(t,W/2,735);
+  if(q.get('guide')){ctx.strokeStyle='#0f0';ctx.lineWidth=4;ctx.strokeRect((W-1546)/2,(H-423)/2,1546,423);}
+ }
+ document.title='done';});
+</script></body></html>
