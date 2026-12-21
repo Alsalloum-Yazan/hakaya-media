@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { TAU, cl, lerp, seg, ss, ev, win, hash, rng, shake, canvasTex, viseme } from '../../lib/core.js';
 import { Actor, DESIGNS, basePose, walkCycle, blendPose, CLASS_COLORS } from '../../lib/rig2d.js';
-import { CLASSES, buildCity, buildTower, buildClock, buildDais, glyphSprite, glowSprite, stoneTex, shaft, particles, energyLines, drawGlyph, GLOW } from '../../lib/oran.js';
+import { glyphTex as glyphTexFor, CLASSES, buildCity, buildTower, buildClock, buildDais, glyphSprite, glowSprite, stoneTex, shaft, particles, energyLines, drawGlyph, GLOW } from '../../lib/oran.js';
 import { makePost, makeComp, textBlock, wrap } from '../../lib/post.js';
 
-const W = 1080, H = 1920, DUR = 71.78;
+const W = 1080, H = 1920, DUR = 74.3; // 71.78 voice + decision question in silence
 const LIPS = await (await fetch('lips.json')).json();
 const WORDS = await (await fetch('words.json')).json();
 const rms = t => LIPS.rms[cl(Math.floor(t * 30), 0, LIPS.rms.length - 1)] || 0;
@@ -67,6 +67,23 @@ for (let i = 0; i < 7; i++) {
   for (const sx of [-1.8, 1.8]) { const po = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.9, 6), lampMat); po.position.set(sx, 1.45, .6); st.add(po); }
   for (let k = 0; k < 5; k++) { const it = new THREE.Mesh(k % 2 ? new THREE.CylinderGeometry(.13, .16, .34, 10) : new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(hash(i * 9 + k), .45, .32), roughness: .6 })); it.position.set(-1.2 + k * .6, 1.15, 0); st.add(it); }
 }
+// ---- market dressing (v2): fabrics, rugs, jars, crates, hanging lamps, string lights, steam ----
+const MK = new THREE.Group(); EXT.add(MK);
+const rugTx = canvasTex(256, 384, (g, w, h) => { g.fillStyle = '#6a1f24'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9a441'; g.lineWidth = 10; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 5; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(w / 2, 50 + k * 70); g.lineTo(w - 40, 85 + k * 70); g.lineTo(w / 2, 120 + k * 70); g.lineTo(40, 85 + k * 70); g.closePath(); g.stroke(); } g.fillStyle = '#1e5a6a'; g.fillRect(28, 28, w - 56, 18); g.fillRect(28, h - 46, w - 56, 18); });
+const fabCols = ['#a8323a', '#2d6a8a', '#c9902a', '#6a3a8a', '#2f8a5a', '#b05a2a'];
+const mkLampGlows = [];
+for (let i = 0; i < 7; i++) {
+  const x = -15 + i * 5, z = 16;
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.4), new THREE.MeshStandardMaterial({ map: rugTx, roughness: .95 })); rug.rotation.x = -Math.PI / 2; rug.rotation.z = (hash(i) - .5) * .3; rug.position.set(x + .3, .015, z + 2.2); rug.receiveShadow = true; MK.add(rug);
+  for (let k = 0; k < 3; k++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(.55, 1.5), new THREE.MeshStandardMaterial({ color: fabCols[(i + k) % 6], roughness: .9, side: THREE.DoubleSide })); f.position.set(x - 1.2 + k * 1.2, 2.05, z + .85); f.rotation.x = .08; f.rotation.y = (hash(i * 5 + k) - .5) * .3; f.castShadow = true; MK.add(f); }
+  for (let k = 0; k < 4; k++) { const jar = new THREE.Mesh(new THREE.CylinderGeometry(.16 + hash(i + k) * .1, .22, .5 + hash(k + i * 2) * .3, 12), new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(.07 + hash(i * 7 + k) * .05, .5, .28), roughness: .5 })); jar.position.set(x + 2.1 + (k % 2) * .45, .3, z + .2 + (k > 1 ? .5 : 0)); jar.castShadow = true; MK.add(jar); }
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(.7, .55, .6), new THREE.MeshStandardMaterial({ color: 0x5a3e28, roughness: .9 })); crate.position.set(x - 2.2, .28, z + .5); crate.rotation.y = hash(i) * .6; crate.castShadow = crate.receiveShadow = true; MK.add(crate);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc070, toneMapped: false })); lamp.position.set(x, 2.55, z + .9); MK.add(lamp);
+  const gl = glowSprite(0xffa850, 1.8); gl.position.copy(lamp.position); MK.add(gl); mkLampGlows.push(gl);
+}
+for (let k = 0; k < 2; k++) for (let i = 0; i < 40; i++) { const u = i / 39, x = lerp(-17, 17, u); const gs = glowSprite([0xffc06a, 0xff8a5a, 0xffe0a0][i % 3], .5); gs.position.set(x, 4.3 - Math.abs(Math.sin(u * Math.PI * 4)) * .7 - k * .3, 17.2 + k * 2.4); MK.add(gs); }
+const steam = particles(140, [-6.5, 1.0, 15.6, 1.4, 3.2, 1.0], 0xe8e0d8, .5, 12); steam.material.opacity = .22; steam.material.blending = THREE.NormalBlending; MK.add(steam);
+const mkL1 = new THREE.PointLight(0xffa04a, 0, 9, 1.6), mkL2 = new THREE.PointLight(0xffa04a, 0, 9, 1.6); scene.add(mkL1, mkL2);
 // mirror (for the faceless man)
 const MIR = new THREE.Vector3(9, 0, 10.5);
 const mirFM = new THREE.MeshStandardMaterial({ color: 0x8a6a3a, metalness: .6, roughness: .35 });
@@ -141,6 +158,26 @@ const panels = PANEL_A.map((a, i) => {
   const lamp = glowSprite(i < 5 ? new THREE.Color(CLASSES[i].col) : 0x555566, 4); lamp.position.copy(p.position).multiplyScalar(.93); lamp.position.y = 10.0; lamp.material.opacity = 0; HALL.add(lamp);
   return { p, m, lamp, a };
 });
+// ---- hall detail pass (v2): colonnade, braziers, floor glyph ring, chandelier, coloured shafts per mural ----
+const colM = new THREE.MeshStandardMaterial({ color: 0x3a3246, roughness: .7, metalness: .1 });
+for (let k = 0; k < 14; k++) { const a = k * TAU / 14 + .11; if (Math.cos(a) > .8) continue; const r = HR - 1.6; const c = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 13, 12), colM); c.position.set(Math.sin(a) * r, 6.5, Math.cos(a) * r); c.castShadow = c.receiveShadow = true; HALL.add(c); const cap = new THREE.Mesh(new THREE.BoxGeometry(1.3, .5, 1.3), colM); cap.position.set(c.position.x, 13.2, c.position.z); HALL.add(cap); const base = cap.clone(); base.position.y = .25; HALL.add(base); }
+const beam = new THREE.Mesh(new THREE.TorusGeometry(HR - 1.6, .45, 6, 48), colM); beam.rotation.x = Math.PI / 2; beam.position.y = 13.6; HALL.add(beam);
+const hallFires = [];
+panels.forEach((p, i) => {
+  const base = p.p.position.clone(); base.x *= .86; base.z *= .86; base.y = 0; if (i === 5) { const tx = -base.z, tz = base.x, L = Math.hypot(tx, tz); base.x += tx / L * 2.6; base.z += tz / L * 2.6; }
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.45, .22, .4, 12), new THREE.MeshStandardMaterial({ color: 0x1a1724, metalness: .5, roughness: .5 })); bowl.position.set(base.x, 1.1, base.z); HALL.add(bowl);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .14, 1, 8), bowl.material); leg.position.set(base.x, .5, base.z); HALL.add(leg);
+  const fire = glowSprite(0xff8a3a, 1.6); fire.position.set(base.x, 1.55, base.z); HALL.add(fire); hallFires.push(fire);
+  const sh = shaft(i < 5 ? new THREE.Color(CLASSES[i].col) : 0x8890a0, .6, 1.9, 16, 0); sh.position.set(p.p.position.x * .92, 22, p.p.position.z * .92); HALL.add(sh); p.shaft = sh;
+});
+const floorGlyphs = []; for (let k = 0; k < 6; k++) { const a = k * TAU / 6; const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: glyphTexFor(k), transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false })); pl.rotation.x = -Math.PI / 2; pl.position.set(Math.sin(a) * 6.2, .03, Math.cos(a) * 6.2 - 2); HALL.add(pl); floorGlyphs.push(pl); }
+const chand = new THREE.Group(); chand.position.set(0, 16.5, -2); HALL.add(chand);
+const chRing = new THREE.Mesh(new THREE.TorusGeometry(3.2, .09, 6, 40), new THREE.MeshStandardMaterial({ color: 0xc9a64a, metalness: .8, roughness: .3 })); chRing.rotation.x = Math.PI / 2; chand.add(chRing);
+for (let k = 0; k < 12; k++) { const a = k * TAU / 12; const cg = glowSprite(0xffc07a, .9); cg.position.set(Math.sin(a) * 3.2, -.1, Math.cos(a) * 3.2); chand.add(cg); }
+for (let k = 0; k < 3; k++) { const a = k * TAU / 3; const ch = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 8, 4), chRing.material); ch.position.set(Math.sin(a) * 1.6, 4, Math.cos(a) * 1.6); ch.rotation.z = Math.sin(a) * .2; ch.rotation.x = -Math.cos(a) * .2; chand.add(ch); }
+const hallWarm = new THREE.PointLight(0xff9a4a, 0, 22, 1.5); hallWarm.position.set(-6, 2.5, -6); HALL.add(hallWarm);
+const hallWarm2 = new THREE.PointLight(0xff9a4a, 0, 22, 1.5); hallWarm2.position.set(6, 2.5, -6); HALL.add(hallWarm2);
+function hallDetail(t, red) { hallFires.forEach((f, i) => f.scale.setScalar(1.6 * (.8 + .2 * Math.sin(t * 15 + i * 2) + .1 * Math.sin(t * 37 + i)))); const fl = .85 + .15 * Math.sin(t * 13); hallWarm.intensity = (red ? 25 : 60) * fl; hallWarm2.intensity = (red ? 25 : 60) * (1.7 - fl); chand.rotation.y = t * .05; }
 // carved sentence on a stone lintel under the 6th panel + handprint slot
 const P6 = panels[5];
 const CARVE = ['الأصناف', 'الخمسة', 'مو', 'هبات..', 'هي', 'قيود'];
@@ -230,7 +267,7 @@ function setLook(o) {
   post.U.lift.value.set(...(o.lift || [.015, .015, .05]));
 }
 function only(list) { for (const k in A) A[k].mesh.visible = list.includes(k); }
-function hideFx() { staff.visible = false; sixthPull.visible = false; qs.forEach(s => s.visible = false); orbit.forEach(s => s.visible = false); nameCard.visible = false; scan.visible = false; scanGlow.visible = false; elines.visible = false; dustBurst.material.opacity = 0; red.intensity = 0; warm.intensity = 0; warm2.intensity = 0; cyan.intensity = 0; classLight.intensity = 0; bells.forEach(b => { b.piv.rotation.z = 0; b.rl.material.opacity = 0; }); }
+function hideFx() { mkL1.intensity = 0; mkL2.intensity = 0; staff.visible = false; sixthPull.visible = false; qs.forEach(s => s.visible = false); orbit.forEach(s => s.visible = false); nameCard.visible = false; scan.visible = false; scanGlow.visible = false; elines.visible = false; dustBurst.material.opacity = 0; red.intensity = 0; warm.intensity = 0; warm2.intensity = 0; cyan.intensity = 0; classLight.intensity = 0; bells.forEach(b => { b.piv.rotation.z = 0; b.rl.material.opacity = 0; }); }
 function cityLit(k, waveR = 1e9) { for (const c of cityMats) c.m.emissiveIntensity = (c.d < waveR ? .12 : .95) * k; }
 function towerRings(on) { tower.rings.forEach((r, i) => { const v = typeof on === 'function' ? on(i) : on; r.m.color.copy(r.col).multiplyScalar(i < 5 ? .25 + 3.0 * v : 1); r.gs.material.opacity = i < 5 ? v : .4; }); }
 function setClock(t) { clock.set(t < 1.12 ? 600 + (t + 30) * 4 : 600 + 31.12 * 4); clock.faceMat.emissiveIntensity = t < 1.12 ? .9 : .35; }
@@ -296,8 +333,20 @@ shot(0, 2.0, (t) => {
   dais.marks.forEach((m, i) => { if (i === 5) { m.visible = false; return; } const a = Math.PI * (.15 + i * .175); m.position.set(Math.cos(a) * 1.4, 3.15 + Math.sin(a) * .55, .4); const off = seg(t, .42 + i * .16, .55 + i * .16); m.material.opacity = (1 - off) * (.85 + .15 * Math.sin(t * 40 + i)); m.scale.setScalar(.85 * (1 - off * .6)); m.visible = true; });
   // the sixth, white, is pulled from the child into the staff (planted secret)
   sixthPull.visible = true; const kp = seg(t, .45, 1.15); sixthPull.position.lerpVectors(V([0, 2.6, .5]), staffTip.getWorldPosition(new THREE.Vector3()), E_io(kp)); sixthPull.material.opacity = .55 * win(t, .45, 1.2, .15); sixthPull.scale.setScalar(.5 * (1 - kp * .6));
-  crowd.slice(4).forEach((c, i) => { const a = Math.PI * (.08 + i / 9 * .84), r = 8.5 + (i % 3) * 1.3; const x = -Math.cos(a) * r, z = Math.sin(a) * 2.5 - 1; c.place(x, 0, z, x < 0 ? 1 : -1, camera); c.draw(P({ age: c.D.age, t: 0, turn: x < 0 ? .5 : -.5, glow: 1 - seg(t, .5, 1.3) * .7, eye: t > .9 ? 1.25 : 1, brow: t > .9 ? 1 : 0, mouth: t > .9 ? 'o' : 'rest', px: x < 0 ? .5 : -.5, py: -.4 })); });
+  crowd.slice(4).forEach((c, i) => { const a = Math.PI * (.08 + i / 9 * .84), r = 8.5 + (i % 3) * 1.3; const x = -Math.cos(a) * r, z = Math.sin(a) * 2.5 - 1; c.place(x, 0, z, x < 0 ? 1 : -1, camera); c.draw(crowdPose(c, i, t, x < 0 ? 1 : -1)); });
 });
+// living crowd at the ceremony: breathing, head tilts, glances at neighbours, gasps, hands to mouth, whispering
+function crowdPose(c, i, t, side) {
+  const ph = hash(i * 3.7) * 6, shock = ss(seg(t, .75 + hash(i) * .5, 1.15 + hash(i) * .5));
+  const glance = Math.sin(t * (1.1 + hash(i + 9) * .8) + ph); // look at the dais ↔ at a neighbour
+  const whisper = shock * (i % 3 === 0 ? 1 : 0), hand = shock * (i % 3 === 1 ? 1 : 0);
+  const look = lerp(.5 * side, -.45 * side, shock * (glance > .2 ? 1 : 0));
+  return P({ age: c.D.age, t, turn: look + Math.sin(t * .9 + ph) * .08, glow: 1 - seg(t, .5, 1.3) * .7,
+    headTilt: Math.sin(t * 1.6 + ph) * .05 + whisper * .12 * side + shock * (i % 2 ? .06 : -.06), lean: whisper * .08 * side + Math.sin(t * .7 + ph) * .015,
+    eye: 1 + shock * .3, brow: shock * 1.2, browAng: shock * .4, mouth: whisper ? (Math.sin(t * 14 + ph) > 0 ? 'b' : 'rest') : shock > .3 ? 'o' : 'rest', mouthOpen: shock * .5,
+    px: look > 0 ? .5 : -.5, py: lerp(-.5, 0, shock), sy: breathe(t, ph), blink: blinkAt(t, 20 + i),
+    aLs: lerp(-.2, -2.35, hand), aLe: lerp(-.1, -2.6, hand), aRs: .2 + Math.sin(t * 1.3 + ph) * .04, tremble: shock * .25 });
+}
 const E_io = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 // B — close on the child's face, the observer above him
 shot(2.0, 3.74, (t, lt) => {
@@ -311,7 +360,7 @@ shot(2.0, 3.74, (t, lt) => {
   A.obs.draw(P({ t, eye: .75, py: .8, px: -.5, brow: -.3, browAng: .35, mouth: 'grim', turn: -.4, aRs: 1.0, aRe: -.6, sy: breathe(t) }));
   staff.visible = true; staff.position.copy(A.obs.toWorld(A.obs.sk.armR[2])); staffTip.material.opacity = .6;
   dais.marks.forEach((m, i) => { m.visible = i < 5; m.material.opacity = .06; });
-  ['c5', 'c7', 'c9'].forEach((k, i) => { const c = A[k]; c.place(-3 + i * 3.2, 0, -5, i ? -1 : 1, camera); c.draw(P({ age: c.D.age, t: 0, glow: .3, eye: 1.2, brow: 1, mouth: 'o', turn: i ? -.3 : .3 })); });
+  ['c5', 'c7', 'c9'].forEach((k, i) => { const c = A[k], side = i ? -1 : 1; c.place(-3 + i * 3.2, 0, -5, side, camera); c.draw(crowdPose(c, i + 1, t, side)); });
 });
 // C — Oran from the air
 shot(3.74, 7.68, (t) => {
@@ -321,10 +370,12 @@ shot(3.74, 7.68, (t) => {
 });
 // D — the gifted: one continuous dolly along the market
 shot(7.68, 12.76, (t) => {
-  only(['hafiz', 'sari', 'nasikh', 'c1', 'c3']);
-  setLook({ vig: .5 }); aimShadow(0, 0, 13, 14); cityLit(1); towerRings(1);
-  warm.intensity = 80; warm.position.set(-2, 4, 17); warm2.intensity = 60; warm2.position.set(6, 4, 17);
   const x = ev([[7.68, -5.6], [9.4, -2.6], [10.96, 1.4], [12.76, 4.6]], t);
+  only(['hafiz', 'sari', 'nasikh', 'c1', 'c3']);
+  setLook({ vig: .68, hemi: .42, moon: 1.1, sat: 1.12, lift: [.01, .008, .04] }); aimShadow(x, 0, 17, 10); cityLit(1); towerRings(1);
+  warm.intensity = 55; warm.position.set(x - 3, 2.7, 17.4); warm2.intensity = 45; warm2.position.set(x + 3.5, 2.7, 17.4);
+  mkL1.intensity = 25; mkL1.position.set(x - .5, 2.3, 20); mkL2.intensity = 0;
+  steam.userData.update(t, [0, .5, 0], .25); mkLampGlows.forEach((g, i) => g.material.opacity = .8 + .2 * Math.sin(t * 11 + i * 3));
   cam([[7.68, [x, 1.6, 24.6, x + .3, 1.85, 18.6, 40, 0]], [12.76, [x, 1.6, 24.6, x + .3, 1.85, 18.6, 40, 0]]], t, { shake: .35 });
   const hz = 18.6;
   // Hafiz — never forgets: memory glyphs orbit his head
@@ -468,7 +519,7 @@ shot(33.52, 38.80, (t) => {
 shot(38.80, 44.86, (t) => {
   hallOn(); only(['hero']);
   const lit = i => seg(t, 41.1 + i * .22, 41.4 + i * .22);
-  panels.forEach((p, i) => { p.m.emissiveIntensity = i < 5 ? .1 + lit(i) * .75 : .06 + .2 * seg(t, 43.0, 44.0); p.lamp.material.opacity = i < 5 ? lit(i) : .3 * seg(t, 43, 44); });
+  panels.forEach((p, i) => { p.m.emissiveIntensity = i < 5 ? .1 + lit(i) * .75 : .06 + .2 * seg(t, 43.0, 44.0); p.lamp.material.opacity = i < 5 ? lit(i) : .3 * seg(t, 43, 44); p.shaft.material.opacity = i < 5 ? lit(i) * .12 : .05 * seg(t, 43, 44); });
   // camera orbit from the entrance toward the sixth panel
   const a = ev([[38.8, Math.PI * .02], [44.86, Math.PI * .45]], t), r = ev([[38.8, 11.5], [44.86, 8.0]], t);
   const look = V([0, 4.6, -6]).lerp(V([Math.sin(P6.a) * 11, 5, Math.cos(P6.a) * 11]), ss(seg(t, 41.6, 44.6)));
@@ -478,11 +529,11 @@ shot(38.80, 44.86, (t) => {
   A.hero.draw(blendPose(P({ age: .8, t, turn: .3, eye: 1.1, py: -.7, px: .4, brow: .6, mouth: 'o', blink: blinkAt(t, 10) }), walkCycle(t * 6, 0), walking * .9));
   hallDust.userData.update(t, [0, .05, 0], .4);
 });
-function hallOn() { scene.fog.color.set(0x15121e); scene.fog.density = .03; EXT.visible = false; HALL.visible = true; hemi.intensity = .35; moon.intensity = 0; hallKey.intensity = 450; hallFill.intensity = 40; setLook({ fog: 0x15121e, fogD: .03, hemi: .35, moon: 0, vig: .6 }); }
+function hallOn() { EXT.visible = false; HALL.visible = true; hallKey.intensity = 420; hallFill.intensity = 18; setLook({ fog: 0x120f1a, fogD: .028, hemi: .2, moon: 0, vig: .7, sat: 1.1, lift: [.008, .006, .03] }); hallDetail(T_NOW, false); }
 // O — the carved sentence
 shot(44.86, 50.50, (t) => {
   hallOn(); only([]);
-  panels.forEach((p, i) => { p.m.emissiveIntensity = i < 5 ? .7 : .35; p.lamp.material.opacity = i < 5 ? 1 : .35; });
+  panels.forEach((p, i) => { p.m.emissiveIntensity = i < 5 ? .7 : .35; p.lamp.material.opacity = i < 5 ? 1 : .35; p.shaft.material.opacity = i < 5 ? .1 : .05; });
   const c = carve.position, n = V([-c.x, 0, -c.z]).normalize(), sideV = V([n.z, 0, -n.x]);
   const d = ev([[44.86, 8.5], [50.5, 4.6]], t), y = ev([[44.86, 6.0], [47.0, 2.2], [50.5, 1.45]], t), side = ev([[44.86, .8], [50.5, .15]], t);
   const ly = ev([[44.86, 5.6], [47.0, 1.6], [50.5, 1.3]], t);
@@ -519,7 +570,7 @@ shot(52.60, 54.48, (t) => {
 shot(54.48, 59.66, (t) => {
   hallOn(); only(['hero']); setLook({ fog: 0x1e0c10, fogD: .03, hemi: .3, moon: 0, vig: .75, tint: [.5, 0, 0, .1] });
   panels.forEach((p, i) => { p.m.emissiveIntensity = i < 5 ? .3 : 1.0; p.lamp.material.opacity = .5; });
-  hallRed.intensity = 300 * (.6 + .4 * Math.sin(t * 7)); hallKey.intensity = 500; warn.material.opacity = ss(seg(t, 54.7, 55.2)) * (.75 + .25 * Math.sin(t * 13));
+  hallRed.intensity = 300 * (.6 + .4 * Math.sin(t * 7)); hallDetail(t, true); hallKey.intensity = 500; warn.material.opacity = ss(seg(t, 54.7, 55.2)) * (.75 + .25 * Math.sin(t * 13));
   const pp = P6.p.position, n = V([-pp.x, 0, -pp.z]).normalize(), sideV = V([n.z, 0, -n.x]);
   const hp = pp.clone().add(n.clone().multiplyScalar(ev([[54.48, 1.2], [56.2, 2.6]], t)));
   const cpos = hp.clone().add(n.clone().multiplyScalar(ev([[54.48, 4.4], [59.66, 3.8]], t))).add(sideV.clone().multiplyScalar(1.1)); cpos.y = ev([[54.48, 1.25], [59.66, 1.35]], t);
@@ -585,16 +636,27 @@ function drawFinal(g, t) {
   if (t < 67.08) return;
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   if (t < 69.04) { const s = SUBS.find(x => t >= x.a && t < x.b); if (s) drawSubs(g, t); return; }
-  const k = ss(seg(t, 69.04, 69.5)), ig = ss(seg(t, 70.2, 71.0));
-  // the sixth glyph ignites
-  g.save(); g.globalAlpha = .2 + .8 * ig; g.shadowColor = '#bff7ff'; g.shadowBlur = 60 * ig; drawGlyph(g, 5, W / 2, 760, 150 + 20 * ig, '#eafcff', 14); g.restore();
+  const k = ss(seg(t, 69.04, 69.5)), ig = ss(seg(t, 70.2, 71.0)), q = ss(seg(t, 71.8, 72.15)), up = ss(seg(t, 71.6, 72.0));
+  // the sixth glyph ignites, then lifts to make room for the decision question
+  const gy = lerp(760, 430, up), gs = lerp(1, .62, up);
+  g.save(); g.globalAlpha = .2 + .8 * ig; g.shadowColor = '#bff7ff'; g.shadowBlur = 60 * ig; drawGlyph(g, 5, W / 2, gy, (150 + 20 * ig) * gs, '#eafcff', 14 * gs); g.restore();
   const gl = t < 70.2 && Math.floor(t * 30) % 5 === 0 ? 8 : 0;
   g.save(); g.translate(gl, 0);
-  textBlock(g, W, [[{ w: 'تم', col: '#bff7ff', glow: '#3fd8ff' }, { w: 'إيقاظ', col: '#bff7ff', glow: '#3fd8ff' }], [{ w: 'الصنف', col: '#ffffff', glow: '#3fd8ff' }, { w: 'السادس', col: '#ffffff', glow: '#3fd8ff' }]], { y: 1130, size: 132, alpha: k, lh: 1.15 });
+  textBlock(g, W, [[{ w: 'تم', col: '#bff7ff', glow: '#3fd8ff' }, { w: 'إيقاظ', col: '#bff7ff', glow: '#3fd8ff' }], [{ w: 'الصنف', col: '#ffffff', glow: '#3fd8ff' }, { w: 'السادس', col: '#ffffff', glow: '#3fd8ff' }]], { y: lerp(1130, 700, up), size: lerp(132, 96, up), alpha: k, lh: 1.15 });
   g.restore();
+  if (q > 0) { // decision question (world rule: every episode ends on a 1/2 choice)
+    const pop = 1 + .08 * (1 - q);
+    textBlock(g, W, [[{ w: 'يلمس', col: '#ffd23a', sc: pop }, { w: 'الخانة', col: '#ffffff', sc: pop }], [{ w: 'ولا', col: '#ffffff', sc: pop }, { w: 'يتركها؟', col: '#ffd23a', sc: pop }]], { y: 1040, size: 120, alpha: q, lh: 1.18 });
+    const box = (x, col, n, w) => { g.save(); g.globalAlpha = q; g.fillStyle = col + '33'; g.strokeStyle = col; g.lineWidth = 6; g.beginPath(); g.roundRect(x - 230, 1390, 460, 170, 28); g.fill(); g.stroke(); g.restore();
+      textBlock(g, W + (x - W / 2) * 2, [[{ w: n, col }, { w, col: '#ffffff' }]], { y: 1478, size: 96, alpha: q }); };
+    box(W / 2 + 250, '#5fe9ff', '1', 'يلمس'); box(W / 2 - 250, '#ff6a5a', '2', 'يترك');
+    textBlock(g, W, [[{ w: 'اكتب', col: '#cfd6e6' }, { w: '1', col: '#5fe9ff' }, { w: 'أو', col: '#cfd6e6' }, { w: '2', col: '#ff6a5a' }, { w: 'بالتعليقات', col: '#cfd6e6' }]], { y: 1660, size: 66, alpha: q * .95 });
+  }
 }
 
+let T_NOW = 0;
 window.render = function (t) {
+  T_NOW = t; tower.flicker(t); for (const p of panels) if (p.shaft) p.shaft.material.opacity = 0;
   hideFx(); EXT.visible = true; HALL.visible = false; bench.visible = false; for (const p of panels) p.m.emissiveIntensity = 0;
   tower.beacon.material.opacity = 1; warn.material.opacity = 0; hallRed.intensity = 0; obsLight.intensity = 0; A.obs.mat.emissiveIntensity = .28; A.nasikhR.mat.color.setRGB(1, 1, 1); hallKey.intensity = 0; hallFill.intensity = 0;
   const s = SH.find(x => t >= x.a && t < x.b) || SH[SH.length - 1];

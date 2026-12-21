@@ -110,6 +110,24 @@ export function buildTower(scene, o = {}) {
     const gs = glyphSprite(Math.min(i, 5), 9, i < 5 ? null : '#22252b'); gs.position.set(0, y, rr + 1.2); grp.add(gs);
     rings.push({ ring, m, gs, col: col.clone(), y });
   }
+  const braziers = [];
+  // ---- detail pass (v2): glowing edge ribs, balconies, stairs, banners, braziers, door light shaft ----
+  const ribM = new THREE.MeshBasicMaterial({ color: 0x7fd8ff, toneMapped: false, fog: true });
+  for (let k = 0; k < 8; k++) { const a = k * TAU / 8 + TAU / 16, rr0 = R0 + .05, rr1 = R0 * .55 + .05; const geo = new THREE.CylinderGeometry(.12, .12, H, 4); geo.translate(0, H / 2, 0); const rib = new THREE.Mesh(geo, ribM); rib.position.set(Math.sin(a) * rr0 * .97, 0, Math.cos(a) * rr0 * .97); rib.rotation.set(-Math.cos(a) * Math.atan((rr0 - rr1) / H), 0, Math.sin(a) * Math.atan((rr0 - rr1) / H)); grp.add(rib); }
+  const balM = new THREE.MeshStandardMaterial({ color: 0x1a1724, roughness: .6, metalness: .4 });
+  for (const y of [18, 44, 70, 96]) { const rr = lerp(R0, R0 * .55, y / H); const b = new THREE.Mesh(new THREE.CylinderGeometry(rr + 1.4, rr + 1.4, .5, 8), balM); b.position.y = y; b.castShadow = true; grp.add(b); const lit = new THREE.Mesh(new THREE.TorusGeometry(rr + 1.42, .07, 4, 8), new THREE.MeshBasicMaterial({ color: 0xffc27a, toneMapped: false })); lit.rotation.x = Math.PI / 2; lit.rotation.z = TAU / 16; lit.position.y = y + .26; grp.add(lit); }
+  const stairM = new THREE.MeshStandardMaterial({ color: 0x3a3446, roughness: .8 });
+  for (let k = 0; k < 6; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(12 - k * .6, .3, 1.1), stairM); st.position.set(0, .06 + k * .05, R0 + 6 - k * 1.0); st.receiveShadow = st.castShadow = true; grp.add(st); }
+  const banTx = i => canvasTex(128, 512, (g, w, h) => { g.fillStyle = '#5a1420'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9a64a'; g.fillRect(0, 0, w, 14); g.beginPath(); g.moveTo(0, h); g.lineTo(w / 2, h - 50); g.lineTo(w, h); g.fill(); drawGlyph(g, i, w / 2, 150, 40, '#e8c870', 6); drawGlyph(g, (i + 2) % 5, w / 2, 300, 30, '#e8c870', 5); });
+  for (const sx of [-1, 1]) {
+    const ban = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 9), new THREE.MeshStandardMaterial({ map: banTx(sx > 0 ? 0 : 3), roughness: .9, side: THREE.DoubleSide })); ban.position.set(sx * 6.2, 11, R0 + .4); grp.add(ban);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.7, .35, .6, 12), balM); bowl.position.set(sx * 8.5, 1.6, R0 + 3.5); grp.add(bowl);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.1, .2, 1.3, 8), balM); leg.position.set(sx * 8.5, .65, R0 + 3.5); grp.add(leg);
+    const fire = glowSprite(0xff8a3a, 3.2); fire.position.set(sx * 8.5, 2.3, R0 + 3.5); grp.add(fire);
+    const fl = new THREE.PointLight(0xff8a3a, 30, 16, 1.6); fl.position.set(sx * 8.5, 2.6, R0 + 3.5); grp.add(fl);
+    braziers.push({ fire, fl });
+  }
+  const doorShaft = shaft(0x9fe9ff, 3.2, 6.5, 22, 0); doorShaft.rotation.x = -Math.PI / 2 + .12; doorShaft.position.set(0, 4.5, R0 + .5); grp.add(doorShaft);
   const beacon = glowSprite(0xbfe8ff, 40); beacon.position.y = H + 28; grp.add(beacon);
   // door
   const doorG = new THREE.Group(); doorG.position.set(0, 0, R0 - .2); grp.add(doorG);
@@ -120,7 +138,7 @@ export function buildTower(scene, o = {}) {
   const inner = new THREE.Mesh(new THREE.PlaneGeometry(dW * 2, dH), new THREE.MeshBasicMaterial({ color: 0x1d3442, toneMapped: false })); inner.position.set(0, dH / 2, .41); doorG.add(inner);
   const leaves = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * dW, 0, .45); const leaf = new THREE.Mesh(new THREE.BoxGeometry(dW, dH, .35), doorMat); leaf.position.set(-s * dW / 2, dH / 2, 0); leaf.castShadow = true; p.add(leaf); doorG.add(p); return p; });
   const doorLight = new THREE.SpotLight(0xcff3ff, 0, 60, .7, .6, 1.2); doorLight.position.set(0, 5, R0 + .4); doorLight.target.position.set(0, 0, R0 + 20); grp.add(doorLight, doorLight.target);
-  return { grp, rings, beacon, leaves, inner, doorLight, H, R0, door: doorG, setOpen(k) { leaves[0].rotation.y = -k * 1.6; leaves[1].rotation.y = k * 1.6; inner.visible = k > .01; doorLight.intensity = k * 900; } };
+  return { grp, rings, beacon, leaves, inner, doorLight, H, R0, door: doorG, braziers, setOpen(k) { leaves[0].rotation.y = -k * 1.6; leaves[1].rotation.y = k * 1.6; inner.visible = k > .01; doorLight.intensity = k * 900; doorShaft.material.opacity = k * .16; }, flicker(t) { braziers.forEach((b, i) => { const f = .8 + .2 * Math.sin(t * 17 + i * 2) + .1 * Math.sin(t * 41 + i); b.fire.scale.setScalar(3.2 * f); b.fl.intensity = 30 * f; }); } };
 }
 
 // ---------- city clock ----------
